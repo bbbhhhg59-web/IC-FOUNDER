@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IC Identifier - محلل الدوائر المتكاملة</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Cairo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --border2: #2a3f5f;
+    --accent: #00d4ff;
+    --accent2: #0099cc;
+    --green: #00ff88;
+    --amber: #ffb800;
+    --red: #ff4757;
+    --text: #e8f0fe;
+    --text2: #8899bb;
+    --text3: #4a5a7a;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'Cairo', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid bg pattern */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px 16px 60px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    text-align: center;
+    padding: 32px 0 28px;
+  }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  .logo-icon {
+    width: 44px;
+    height: 44px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 14px;
+    color: #000;
+    letter-spacing: -1px;
+  }
+
+  header h1 {
+    font-size: 26px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), #fff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  header p {
+    color: var(--text2);
+    font-size: 14px;
+    margin-top: 4px;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+    gap: 4px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: var(--text2);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .tab.active {
+    background: var(--surface2);
+    color: var(--accent);
+    border: 1px solid var(--border2);
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Camera area */
+  .cam-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    position: relative;
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .cam-box video,
+  .cam-box img.preview {
+    width: 100%;
+    display: none;
+    border-radius: 0;
+  }
+
+  .cam-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 40px 20px;
+    text-align: center;
+  }
+
+  .cam-placeholder .icon {
+    width: 64px;
+    height: 64px;
+    border: 1.5px solid var(--border2);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    color: var(--accent);
+    background: rgba(0,212,255,0.05);
+  }
+
+  .cam-placeholder p {
+    color: var(--text2);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .scan-line {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    animation: scan 2s linear infinite;
+    display: none;
+  }
+
+  @keyframes scan {
+    0% { top: 0; opacity: 1; }
+    90% { opacity: 1; }
+    100% { top: 100%; opacity: 0; }
+  }
+
+  /* Buttons */
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .btn {
+    padding: 10px 18px;
+    border-radius: 9px;
+    border: 1px solid var(--border2);
+    background: var(--surface2);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn:hover { background: var(--border); border-color: var(--accent); }
+
+  .btn.primary {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .btn.primary:hover { background: var(--accent2); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Manual input */
+  .input-group {
+    margin-bottom: 16px;
+  }
+
+  .input-group label {
+    display: block;
+    font-size: 13px;
+    color: var(--text2);
+    margin-bottom: 8px;
+    font-weight: 500;
+  }
+
+  .input-group input {
+    width: 100%;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 1px;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+
+  .input-group input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+  }
+
+  .input-group input::placeholder {
+    color: var(--text3);
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+
+  /* Result card */
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 20px;
+    margin-top: 20px;
+    animation: fadeUp 0.3s ease;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .result-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .ic-code-badge {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.2);
+    padding: 8px 16px;
+    border-radius: 10px;
+    letter-spacing: 1px;
+  }
+
+  .confidence-badge {
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    font-family: var(--mono);
+  }
+
+  .conf-high { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.2); }
+  .conf-medium { background: rgba(255,184,0,0.1); color: var(--amber); border: 1px solid rgba(255,184,0,0.2); }
+  .conf-low { background: rgba(255,71,87,0.1); color: var(--red); border: 1px solid rgba(255,71,87,0.2); }
+
+  .result-type {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 16px;
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .info-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+  }
+
+  .info-label {
+    font-size: 11px;
+    color: var(--text3);
+    font-family: var(--mono);
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+  }
+
+  .info-value {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    font-family: var(--mono);
+  }
+
+  .result-desc {
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text2);
+    padding: 14px;
+    background: var(--surface2);
+    border-radius: 10px;
+    border-right: 3px solid var(--accent);
+    margin-bottom: 16px;
+  }
+
+  .datasheet-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent);
+    font-size: 13px;
+    font-family: var(--mono);
+    text-decoration: none;
+    padding: 8px 14px;
+    border: 1px solid rgba(0,212,255,0.2);
+    border-radius: 8px;
+    background: rgba(0,212,255,0.05);
+    transition: all 0.15s;
+  }
+
+  .datasheet-link:hover {
+    background: rgba(0,212,255,0.1);
+    border-color: var(--accent);
+  }
+
+  .save-btn {
+    float: left;
+  }
+
+  /* History */
+  .history-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .history-header h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .clear-btn {
+    font-size: 12px;
+    color: var(--red);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .history-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    gap: 12px;
+  }
+
+  .history-item:hover { border-color: var(--accent); }
+
+  .history-code {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .history-type {
+    font-size: 12px;
+    color: var(--text2);
+    margin-top: 2px;
+  }
+
+  .history-time {
+    font-size: 11px;
+    color: var(--text3);
+    font-family: var(--mono);
+    white-space: nowrap;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text3);
+    font-size: 14px;
+  }
+
+  /* Compare */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .compare-slot {
+    background: var(--surface);
+    border: 1px dashed var(--border2);
+    border-radius: 12px;
+    padding: 16px;
+    min-height: 120px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+  }
+
+  .compare-slot.filled {
+    border-style: solid;
+    border-color: var(--border2);
+    align-items: flex-start;
+  }
+
+  .compare-slot-label {
+    font-size: 11px;
+    color: var(--text3);
+    font-family: var(--mono);
+    text-transform: uppercase;
+  }
+
+  .compare-slot input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+    margin-top: 8px;
+  }
+
+  .compare-slot input:focus { border-color: var(--accent); }
+
+  .compare-result-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .compare-col {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .compare-col h4 {
+    font-family: var(--mono);
+    color: var(--accent);
+    font-size: 16px;
+    margin-bottom: 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .compare-row {
+    margin-bottom: 10px;
+  }
+
+  .compare-row .label {
+    font-size: 11px;
+    color: var(--text3);
+    font-family: var(--mono);
+    text-transform: uppercase;
+  }
+
+  .compare-row .value {
+    font-size: 13px;
+    color: var(--text);
+    margin-top: 2px;
+  }
+
+  /* Loading */
+  .loading-state {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px;
+    color: var(--text2);
+    font-size: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-top: 16px;
+  }
+
+  .spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .error-state {
+    background: rgba(255,71,87,0.08);
+    border: 1px solid rgba(255,71,87,0.2);
+    color: var(--red);
+    border-radius: 12px;
+    padding: 14px 18px;
+    font-size: 14px;
+    margin-top: 16px;
+  }
+
+  /* PDF export */
+  .actions-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  /* Pinout section */
+  .pinout-section {
+    margin-top: 14px;
+    padding: 14px;
+    background: var(--surface2);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+
+  .pinout-title {
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+
+  .pinout-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 6px;
+  }
+
+  .pin-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pin-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 600;
+    min-width: 20px;
+  }
+
+  .pin-name {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  /* Suggestion chips */
+  .suggestions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  .chip {
+    padding: 5px 14px;
+    border: 1px solid var(--border2);
+    border-radius: 20px;
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--text2);
+    cursor: pointer;
+    background: transparent;
+    transition: all 0.15s;
+  }
+
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.05);
+  }
+
+  /* Notification toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--green);
+    color: #000;
+    padding: 12px 24px;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 600;
+    z-index: 9999;
+    transition: transform 0.3s ease;
+    white-space: nowrap;
+  }
+
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 500px) {
+    .info-grid { grid-template-columns: 1fr; }
+    .compare-grid { grid-template-columns: 1fr; }
+    .compare-result-grid { grid-template-columns: 1fr; }
+    .result-top { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">IC</div>
+      <h1>IC Identifier</h1>
+    </div>
+    <p>محلل الدوائر المتكاملة بالذكاء الاصطناعي</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('camera')">📷 تصوير</button>
+    <button class="tab" onclick="switchTab('manual')">⌨️ يدوي</button>
+    <button class="tab" onclick="switchTab('compare')">⚖️ مقارنة</button>
+    <button class="tab" onclick="switchTab('history')">🕐 السجل</button>
+  </div>
+
+  <!-- Camera Tab -->
+  <div id="panel-camera" class="panel active">
+    <div class="cam-box" id="camBox">
+      <div class="scan-line" id="scanLine"></div>
+      <video id="video" autoplay playsinline></video>
+      <img id="preview" class="preview" alt="IC Preview">
+      <div class="cam-placeholder" id="camPlaceholder">
+        <div class="icon">📷</div>
+        <p>صور الـ IC بكاميرا جهازك<br>أو ارفع صورة من الجهاز</p>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" id="btnCam" onclick="startCamera()">افتح الكاميرا</button>
+      <button class="btn" id="btnCapture" onclick="capturePhoto()" style="display:none">التقاط</button>
+      <button class="btn" onclick="document.getElementById('fileInput').click()">📁 رفع صورة</button>
+      <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleFile(event)">
+    </div>
+    <button class="btn primary" id="btnAnalyzeCam" onclick="analyzeImage()" style="display:none;width:100%;justify-content:center;margin-bottom:16px">تحليل الـ IC</button>
+    <div id="resultCamera"></div>
+  </div>
+
+  <!-- Manual Tab -->
+  <div id="panel-manual" class="panel">
+    <div class="input-group">
+      <label>كود الـ IC</label>
+      <input type="text" id="icInput" placeholder="مثال: NE555، LM741، ATmega328، BC547..." oninput="checkInput()" onkeydown="if(event.key==='Enter')analyzeManual()">
+    </div>
+    <p style="font-size:13px;color:var(--text3);margin-bottom:12px">جرب هذه الأمثلة:</p>
+    <div class="suggestions">
+      <button class="chip" onclick="setCode('NE555')">NE555</button>
+      <button class="chip" onclick="setCode('LM741')">LM741</button>
+      <button class="chip" onclick="setCode('ATmega328')">ATmega328</button>
+      <button class="chip" onclick="setCode('LM7805')">LM7805</button>
+      <button class="chip" onclick="setCode('BC547')">BC547</button>
+      <button class="chip" onclick="setCode('L293D')">L293D</button>
+      <button class="chip" onclick="setCode('ESP8266')">ESP8266</button>
+      <button class="chip" onclick="setCode('TL494')">TL494</button>
+    </div>
+    <button class="btn primary" id="btnAnalyzeManual" onclick="analyzeManual()" disabled style="width:100%;justify-content:center;margin-top:16px">تحليل الـ IC</button>
+    <div id="resultManual"></div>
+  </div>
+
+  <!-- Compare Tab -->
+  <div id="panel-compare" class="panel">
+    <div class="compare-grid">
+      <div class="compare-slot">
+        <div class="compare-slot-label">IC الأول</div>
+        <input type="text" id="cmp1" placeholder="مثال: NE555" oninput="checkCompare()">
+      </div>
+      <div class="compare-slot">
+        <div class="compare-slot-label">IC الثاني</div>
+        <input type="text" id="cmp2" placeholder="مثال: LM555" oninput="checkCompare()">
+      </div>
+    </div>
+    <button class="btn primary" id="btnCompare" onclick="compareICs()" disabled style="width:100%;justify-content:center;margin-bottom:16px">مقارنة ↗</button>
+    <div id="resultCompare"></div>
+  </div>
+
+  <!-- History Tab -->
+  <div id="panel-history" class="panel">
+    <div class="history-header">
+      <h3>سجل البحث</h3>
+      <button class="clear-btn" onclick="clearHistory()">مسح الكل</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API_KEY_HEADER = {};
+let stream = null;
+let capturedImageData = null;
+let history = JSON.parse(localStorage.getItem('ic_history') || '[]');
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['camera','manual','compare','history'][i] === tab);
+  });
+  ['camera','manual','compare','history'].forEach(p => {
+    document.getElementById('panel-' + p).classList.toggle('active', p === tab);
+  });
+  if (tab === 'history') renderHistory();
+}
+
+// ===== CAMERA =====
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const video = document.getElementById('video');
+    video.srcObject = stream;
+    video.style.display = 'block';
+    document.getElementById('camPlaceholder').style.display = 'none';
+    document.getElementById('preview').style.display = 'none';
+    document.getElementById('btnCam').style.display = 'none';
+    document.getElementById('btnCapture').style.display = 'flex';
+    document.getElementById('btnAnalyzeCam').style.display = 'none';
+    document.getElementById('scanLine').style.display = 'block';
+  } catch (e) {
+    showToast('تعذر الوصول للكاميرا', 'error');
+  }
+}
+
+function capturePhoto() {
+  const video = document.getElementById('video');
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+  capturedImageData = canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+  const preview = document.getElementById('preview');
+  preview.src = canvas.toDataURL('image/jpeg', 0.9);
+  preview.style.display = 'block';
+  video.style.display = 'none';
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  document.getElementById('scanLine').style.display = 'none';
+  document.getElementById('btnCapture').style.display = 'none';
+  document.getElementById('btnCam').textContent = '🔄 صورة جديدة';
+  document.getElementById('btnCam').style.display = 'flex';
+  document.getElementById('btnCam').onclick = resetCamera;
+  document.getElementById('btnAnalyzeCam').style.display = 'flex';
+}
+
+function resetCamera() {
+  capturedImageData = null;
+  document.getElementById('preview').style.display = 'none';
+  document.getElementById('camPlaceholder').style.display = 'flex';
+  document.getElementById('btnCam').textContent = 'افتح الكاميرا';
+  document.getElementById('btnCam').onclick = startCamera;
+  document.getElementById('btnAnalyzeCam').style.display = 'none';
+  document.getElementById('resultCamera').innerHTML = '';
+}
+
+function handleFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    capturedImageData = ev.target.result.split(',')[1];
+    const preview = document.getElementById('preview');
+    preview.src = ev.target.result;
+    preview.style.display = 'block';
+    document.getElementById('camPlaceholder').style.display = 'none';
+    document.getElementById('video').style.display = 'none';
+    document.getElementById('btnCapture').style.display = 'none';
+    document.getElementById('btnAnalyzeCam').style.display = 'flex';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function analyzeImage() {
+  if (!capturedImageData) return;
+  showLoading('resultCamera', 'بيقرأ الـ IC من الصورة...');
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: capturedImageData } },
+            { type: "text", text: getPrompt('image') }
+          ]
+        }]
+      })
+    });
+    const data = await response.json();
+    const ic = parseResponse(data);
+    addToHistory(ic);
+    showResult('resultCamera', ic);
+  } catch(e) {
+    showError('resultCamera', 'تعذر تحليل الصورة. جرب صورة أوضح أو أدخل الكود يدوياً.');
+  }
+}
+
+// ===== MANUAL =====
+function setCode(code) {
+  document.getElementById('icInput').value = code;
+  checkInput();
+}
+
+function checkInput() {
+  const val = document.getElementById('icInput').value.trim();
+  document.getElementById('btnAnalyzeManual').disabled = val.length < 2;
+}
+
+function checkCompare() {
+  const v1 = document.getElementById('cmp1').value.trim();
+  const v2 = document.getElementById('cmp2').value.trim();
+  document.getElementById('btnCompare').disabled = v1.length < 2 || v2.length < 2;
+}
+
+async function analyzeManual() {
+  const code = document.getElementById('icInput').value.trim();
+  if (!code) return;
+  showLoading('resultManual', 'بيبحث عن ' + code + '...');
+  try {
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{ role: "user", content: getPrompt('manual', code) }]
+      })
+    });
+    const data = await response.json();
+    const ic = parseResponse(data);
+    addToHistory(ic);
+    showResult('resultManual', ic);
+  } catch(e) {
+    showError('resultManual', 'حصل خطأ. تأكد من الكود وجرب تاني.');
+  }
+}
+
+// ===== COMPARE =====
+async function compareICs() {
+  const c1 = document.getElementById('cmp1').value.trim();
+  const c2 = document.getElementById('cmp2').value.trim();
+  showLoading('resultCompare', 'بيقارن بين ' + c1 + ' و ' + c2 + '...');
+  try {
+    const [r1, r2] = await Promise.all([
+      fetchIC(c1),
+      fetchIC(c2)
+    ]);
+    showCompareResult('resultCompare', r1, r2);
+  } catch(e) {
+    showError('resultCompare', 'حصل خطأ أثناء المقارنة.');
+  }
+}
+
+async function fetchIC(code) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-20250514",
+      max_tokens: 800,
+      messages: [{ role: "user", content: getPrompt('manual', code) }]
+    })
+  });
+  const data = await response.json();
+  return parseResponse(data);
+}
+
+function showCompareResult(id, ic1, ic2) {
+  const fields = [
+    { key: 'type', label: 'النوع' },
+    { key: 'voltage', label: 'الجهد' },
+    { key: 'package', label: 'الباكدج' },
+    { key: 'manufacturer', label: 'المصنع' },
+    { key: 'origin', label: 'الأصل' },
+  ];
+  document.getElementById(id).innerHTML = `
+    <div class="compare-result-grid" style="animation: fadeUp 0.3s ease">
+      ${[ic1, ic2].map(ic => `
+        <div class="compare-col">
+          <h4>${ic.code}</h4>
+          ${fields.map(f => `
+            <div class="compare-row">
+              <div class="label">${f.label}</div>
+              <div class="value">${ic[f.key] || '—'}</div>
+            </div>
+          `).join('')}
+          <div class="compare-row">
+            <div class="label">الوصف</div>
+            <div class="value" style="font-family:var(--sans);font-size:12px;line-height:1.6;color:var(--text2)">${ic.description || '—'}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// ===== HISTORY =====
+function addToHistory(ic) {
+  history = history.filter(h => h.code !== ic.code);
+  history.unshift({ ...ic, time: new Date().toLocaleTimeString('ar-EG') });
+  if (history.length > 50) history = history.slice(0, 50);
+  localStorage.setItem('ic_history', JSON.stringify(history));
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  if (!history.length) {
+    list.innerHTML = '<div class="empty-state">لا يوجد سجل بعد.<br>ابحث عن بعض الـ ICs أولاً.</div>';
+    return;
+  }
+  list.innerHTML = history.map((item, i) => `
+    <div class="history-item" onclick="loadFromHistory(${i})">
+      <div>
+        <div class="history-code">${item.code}</div>
+        <div class="history-type">${item.type || ''}</div>
+      </div>
+      <div class="history-time">${item.time}</div>
+    </div>
+  `).join('');
+}
+
+function loadFromHistory(i) {
+  switchTab('manual');
+  document.getElementById('icInput').value = history[i].code;
+  showResult('resultManual', history[i]);
+  checkInput();
+}
+
+function clearHistory() {
+  history = [];
+  localStorage.removeItem('ic_history');
+  renderHistory();
+  showToast('تم مسح السجل');
+}
+
+// ===== HELPERS =====
+function getPrompt(mode, code) {
+  const base = `أنت خبير إلكترونيات متخصص. أرجع JSON فقط بدون أي نص تاني أو backticks:
+{
+  "code": "كود الـ IC",
+  "type": "النوع التفصيلي (مثال: مضخم عملياتي، مؤقت أحادي الاستقرار، معالج دقيق AVR، إلخ)",
+  "voltage": "الجهد (مثال: 5-15V)",
+  "current": "التيار الأقصى",
+  "package": "الباكدج (مثال: DIP-8، SOP-16، TO-92)",
+  "manufacturer": "الشركة المصنعة الأصلية",
+  "origin": "بلد أو مكان الصنع",
+  "description": "شرح وافٍ للـ IC وأهم استخداماته بالعربي (4-5 جمل)",
+  "pins": [{"num": 1, "name": "اسم المسمار"}, ...],
+  "datasheet": "رابط datasheet أو null",
+  "confidence": "high أو medium أو low"
+}`;
+
+  if (mode === 'image') return `${base}\n\nاقرأ كود الـ IC من الصورة وأعطيني معلوماته التفصيلية.`;
+  return `${base}\n\nأعطيني معلومات تفصيلية عن الـ IC: ${code}`;
+}
+
+function parseResponse(data) {
+  const text = data.content.map(i => i.text || '').join('');
+  const clean = text.replace(/```json|```/g, '').trim();
+  return JSON.parse(clean);
+}
+
+function showResult(id, ic) {
+  const confClass = ic.confidence === 'high' ? 'conf-high' : ic.confidence === 'medium' ? 'conf-medium' : 'conf-low';
+  const confText = ic.confidence === 'high' ? 'دقة عالية' : ic.confidence === 'medium' ? 'دقة متوسطة' : 'دقة منخفضة';
+  
+  const pinsHtml = ic.pins && ic.pins.length ? `
+    <div class="pinout-section">
+      <div class="pinout-title">Pinout</div>
+      <div class="pinout-grid">
+        ${ic.pins.map(p => `
+          <div class="pin-item">
+            <span class="pin-num">${p.num}</span>
+            <span class="pin-name">${p.name}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  document.getElementById(id).innerHTML = `
+    <div class="result-card">
+      <div class="result-top">
+        <div class="ic-code-badge">${ic.code}</div>
+        <span class="confidence-badge ${confClass}">${confText}</span>
+      </div>
+      <div class="result-type">${ic.type}</div>
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-label">VOLTAGE</div>
+          <div class="info-value">${ic.voltage || '—'}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">CURRENT</div>
+          <div class="info-value">${ic.current || '—'}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">PACKAGE</div>
+          <div class="info-value">${ic.package || '—'}</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">ORIGIN</div>
+          <div class="info-value">${ic.origin || '—'}</div>
+        </div>
+        <div class="info-item" style="grid-column: span 2">
+          <div class="info-label">MANUFACTURER</div>
+          <div class="info-value">${ic.manufacturer || '—'}</div>
+        </div>
+      </div>
+      <div class="result-desc">${ic.description}</div>
+      ${pinsHtml}
+      <div class="actions-row">
+        ${ic.datasheet ? `<a href="${ic.datasheet}" target="_blank" class="datasheet-link">📄 Datasheet</a>` : ''}
+        <button class="btn" onclick="exportPDF('${ic.code}')">📥 تصدير PDF</button>
+        <button class="btn" onclick="shareIC('${ic.code}')">🔗 مشاركة</button>
+      </div>
+    </div>
+  `;
+}
+
+function showLoading(id, msg) {
+  document.getElementById(id).innerHTML = `
+    <div class="loading-state">
+      <div class="spinner"></div>
+      ${msg}
+    </div>
+  `;
+}
+
+function showError(id, msg) {
+  document.getElementById(id).innerHTML = `<div class="error-state">${msg}</div>`;
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = type === 'error' ? 'var(--red)' : 'var(--green)';
+  t.style.color = type === 'error' ? '#fff' : '#000';
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function exportPDF(code) {
+  const item = history.find(h => h.code === code);
+  if (!item) return;
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <html dir="rtl"><head><meta charset="UTF-8">
+    <title>IC Report - ${item.code}</title>
+    <style>
+      body { font-family: Arial, sans-serif; padding: 40px; color: #111; direction: rtl; }
+      h1 { font-size: 28px; color: #0099cc; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 20px 0; }
+      .box { border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+      .label { font-size: 11px; color: #888; text-transform: uppercase; margin-bottom: 4px; }
+      .value { font-size: 16px; font-weight: bold; font-family: monospace; }
+      .desc { background: #f5f5f5; padding: 16px; border-radius: 8px; line-height: 1.8; }
+    </style></head><body>
+    <h1>${item.code}</h1>
+    <p style="color:#555">${item.type}</p>
+    <div class="grid">
+      <div class="box"><div class="label">الجهد</div><div class="value">${item.voltage || '—'}</div></div>
+      <div class="box"><div class="label">الباكدج</div><div class="value">${item.package || '—'}</div></div>
+      <div class="box"><div class="label">المصنع</div><div class="value">${item.manufacturer || '—'}</div></div>
+      <div class="box"><div class="label">الأصل</div><div class="value">${item.origin || '—'}</div></div>
+    </div>
+    <div class="desc">${item.description}</div>
+    <p style="color:#aaa;font-size:12px;margin-top:30px">تم الإنشاء بواسطة IC Identifier</p>
+    </body></html>
+  `);
+  win.document.close();
+  setTimeout(() => win.print(), 500);
+}
+
+function shareIC(code) {
+  const url = window.location.href;
+  if (navigator.share) {
+    navigator.share({ title: 'IC: ' + code, text: 'معلومات عن ' + code, url });
+  } else {
+    navigator.clipboard.writeText(url).then(() => showToast('تم نسخ الرابط'));
+  }
+}
+</script>
+</body>
+</html>
